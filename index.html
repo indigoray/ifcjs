@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ifc.js Demo Viewer</title>
+    <meta name="description" content="간단한 ifc.js 데모 뷰어" />
+    <style>
+      html, body, #app { height: 100%; margin: 0; }
+      body { font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji"; }
+      .toolbar { position: fixed; top: 12px; left: 12px; z-index: 10; background: rgba(255,255,255,0.9); border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.15); padding: 8px 10px; display: flex; gap: 8px; align-items: center; }
+      .hint { position: fixed; bottom: 12px; left: 12px; z-index: 10; background: rgba(0,0,0,0.7); color: #fff; padding: 6px 10px; border-radius: 6px; font-size: 12px; }
+      canvas { display: block; }
+      .drop-mask { position: fixed; inset: 0; background: rgba(0, 102, 255, 0.1); border: 2px dashed rgba(0, 102, 255, 0.7); display: none; align-items: center; justify-content: center; color: #064; font-weight: 600; font-size: 20px; }
+      .drop-mask.show { display: flex; }
+      .tree-panel { position: fixed; right: 12px; top: 60px; bottom: 12px; width: 320px; background: rgba(255,255,255,0.95); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,0.2); padding: 10px; overflow: auto; display: none; }
+      .tree-panel.show { display: block; }
+      .tree-header { font-weight: 700; margin: 4px 4px 8px; }
+      .tree-root { font-size: 13px; line-height: 1.4; }
+      .tree-root details { padding-left: 8px; }
+      .tree-root summary { cursor: pointer; list-style: none; }
+      .tree-root summary:hover { background: rgba(0,0,0,0.05); }
+      .tree-node-label { display: inline-block; padding: 2px 4px; border-radius: 4px; }
+      .tree-node-label.active { background: rgba(0, 102, 255, 0.12); color: #003a99; }
+      .props-panel { position: fixed; right: 344px; top: 60px; bottom: 12px; width: 360px; background: rgba(255,255,255,0.95); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,0.2); padding: 10px; overflow: auto; display: none; }
+      .props-panel.show { display: block; }
+      .props-header { font-weight: 700; margin: 4px 4px 8px; }
+      .props-root { font-size: 13px; line-height: 1.4; }
+      .grid { display: grid; grid-template-columns: 140px 1fr; gap: 4px 8px; align-items: start; }
+      .grid .k { color: #555; }
+      .grid .v { color: #111; word-break: break-word; }
+      .section { margin: 10px 0 14px; }
+      .section-title { font-weight: 600; font-size: 12px; opacity: 0.8; margin: 2px 0 6px; }
+      /* 아이콘 버튼 스타일 */
+      .icon-btn { width: 34px; height: 34px; padding: 0; border: 1px solid rgba(0,0,0,0.12); background: #fff; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+      .icon-btn:hover { background: rgba(0,0,0,0.04); }
+      .icon { width: 18px; height: 18px; display: block; }
+      .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 1px, 1px); white-space: nowrap; border: 0; }
+    </style>
+  </head>
+  <body>
+    <!-- SVG 아이콘 심볼 정의 -->
+    <svg width="0" height="0" style="position:absolute; visibility:hidden;">
+      <symbol id="icon-fit" viewBox="0 0 24 24">
+        <path d="M4 9V4h5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/>
+        <path d="M20 9V4h-5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/>
+        <path d="M4 15v5h5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/>
+        <path d="M20 15v5h-5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="icon-grid" viewBox="0 0 24 24">
+        <path d="M3 8h18M3 16h18M8 3v18M16 3v18" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="icon-axes" viewBox="0 0 24 24">
+        <path d="M4 20L12 12" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/>
+        <path d="M12 12L20 12" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/>
+        <path d="M12 12L12 4" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/>
+        <path d="M11 5l1-1l1 1" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/>
+        <path d="M19 11l1 1l-1 1" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="icon-clear" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2" fill="none"/>
+        <path d="M9 9l6 6M15 9l-6 6" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="icon-props" viewBox="0 0 24 24">
+        <rect x="3" y="5" width="18" height="14" rx="2" ry="2" stroke="currentColor" stroke-width="2" fill="none"/>
+        <path d="M9 5v14M15 5v14M3 11h18M3 15h18" stroke="currentColor" stroke-width="2" fill="none"/>
+      </symbol>
+      <symbol id="icon-tree" viewBox="0 0 24 24">
+        <circle cx="6" cy="6" r="2" stroke="currentColor" stroke-width="2" fill="none"/>
+        <circle cx="18" cy="10" r="2" stroke="currentColor" stroke-width="2" fill="none"/>
+        <circle cx="18" cy="18" r="2" stroke="currentColor" stroke-width="2" fill="none"/>
+        <path d="M6 8v4h8m0 0v4h4" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/>
+      </symbol>
+    </svg>
+    <div class="toolbar">
+      <label for="sample-select">Samples</label>
+      <select id="sample-select">
+        <option value="">Choose…</option>
+        <option value="/models/small-01.ifc">Small (01)</option>
+        <option value="/models/medium-02.ifc">Medium (02)</option>
+        <option value="/models/large-05.ifc">Large (05)</option>
+        <option value="/models/xl-03.ifc">XL (03)</option>
+      </select>
+      <input type="file" id="file-input" accept=".ifc,.ifczip" />
+      <button id="fit-btn" class="icon-btn" title="Fit" aria-label="Fit"><svg class="icon"><use href="#icon-fit"/></svg><span class="sr-only">Fit</span></button>
+      <button id="grid-btn" class="icon-btn" title="Grid" aria-label="Grid"><svg class="icon"><use href="#icon-grid"/></svg><span class="sr-only">Grid</span></button>
+      <button id="axes-btn" class="icon-btn" title="Axes" aria-label="Axes"><svg class="icon"><use href="#icon-axes"/></svg><span class="sr-only">Axes</span></button>
+      <button id="clear-btn" class="icon-btn" title="Clear" aria-label="Clear"><svg class="icon"><use href="#icon-clear"/></svg><span class="sr-only">Clear</span></button>
+      <button id="props-btn" class="icon-btn" title="Properties" aria-label="Properties"><svg class="icon"><use href="#icon-props"/></svg><span class="sr-only">Props</span></button>
+      <button id="tree-btn" class="icon-btn" title="Tree" aria-label="Tree"><svg class="icon"><use href="#icon-tree"/></svg><span class="sr-only">Tree</span></button>
+    </div>
+    <div class="hint">파일을 선택하거나 창으로 IFC 파일을 드래그 앤 드롭하세요.</div>
+    <div id="app"></div>
+    <aside id="tree-panel" class="tree-panel">
+      <header class="tree-header">IFC Content Tree</header>
+      <div id="tree-root" class="tree-root"></div>
+    </aside>
+    <aside id="props-panel" class="props-panel">
+      <header class="props-header">IFC Properties</header>
+      <div id="props-root" class="props-root"></div>
+    </aside>
+    <div class="drop-mask" id="drop-mask">여기에 놓으면 로드합니다</div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+  </html>
