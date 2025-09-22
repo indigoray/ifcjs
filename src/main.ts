@@ -19,15 +19,12 @@ const propsPanel = document.getElementById('props-panel') as HTMLDivElement;
 const propsRoot = document.getElementById('props-root') as HTMLDivElement;
 const dropMask = document.getElementById('drop-mask') as HTMLDivElement;
 
-const { viewer, loadFromFile, loadFromUrl, fit, toggleGrid, toggleAxes, getCurrentModelID } = createViewer(app);
+const { viewer, loadFromFile, loadFromUrl, fit, toggleGrid, toggleAxes, disposeAllModels } = createViewer(app);
 
 // 파일 선택 로드
 fileInput.addEventListener('change', async (e) => {
   const file = (e.target as HTMLInputElement).files?.[0];
-  if (file) {
-    const id = await loadFromFile(file);
-    if (id != null) await populateTree(id);
-  }
+  if (file) await replaceModelByFile(file);
 });
 
 // 버튼 액션
@@ -52,7 +49,7 @@ propsBtn.addEventListener('click', () => propsPanel.classList.toggle('show'));
     if (type === 'drop') {
       const dt = (ev as DragEvent).dataTransfer;
       const file = dt?.files?.[0];
-      if (file) loadFromFile(file);
+      if (file) void replaceModelByFile(file);
     }
     dropMask.classList.remove('show');
   });
@@ -111,15 +108,24 @@ async function populateTree(modelID: number) {
 async function replaceModelByUrl(url: string) {
   try {
     clearSelection();
-    const prev = getCurrentModelID();
-    if (prev != null) {
-      try { await viewer.IFC.removeIfcModel(prev); } catch {}
-    }
+    disposeAllModels();
     const id = await loadFromUrl(url);
     if (id != null) await populateTree(id);
-    fit();
   } catch (e) {
     console.warn('Failed to replace model:', e);
+  }
+}
+
+// 파일 로드 시에도 기존 장면을 비우고 동일한 교체 플로우를 사용합니다.
+async function replaceModelByFile(file: File) {
+  try {
+    clearSelection();
+    disposeAllModels();
+    const id = await loadFromFile(file);
+    if (id != null) await populateTree(id);
+    sampleSelect.value = '';
+  } catch (e) {
+    console.warn('Failed to load IFC file:', e);
   }
 }
 
